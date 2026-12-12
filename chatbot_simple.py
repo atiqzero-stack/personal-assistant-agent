@@ -9,16 +9,19 @@ from langgraph.graph.message import add_messages
 
 # 1. Define the Graph State (stores conversation history)
 class ChatState(TypedDict):
+    # This reducer appends new turns instead of replacing the existing history.
     messages: Annotated[list, add_messages]
 
 
 # 2. Initialize the OpenAI chat model
+# Responses API enables hosted web search; responses/v1 keeps citation annotations in the output.
 llm = ChatOpenAI(
     model="gpt-4o-mini",
     temperature=0.7,
     use_responses_api=True,
     output_version="responses/v1",
 )
+# OpenAI executes this built-in tool server-side; no separate LangGraph search node is needed.
 llm_with_search = llm.bind_tools([{"type": "web_search"}])
 
 
@@ -30,6 +33,7 @@ def chatbot_node(state: ChatState):
             "For current or time-sensitive questions, search the web and cite sources."
         )
     )
+    # Include previous turns so the model can answer with conversation context.
     messages = [system_prompt] + state["messages"]
     response = llm_with_search.invoke(messages)
     return {"messages": [response]}
@@ -42,12 +46,14 @@ graph_builder.add_edge(START, "chatbot")
 graph_builder.add_edge("chatbot", END)
 
 # 5. Add Memory and Compile
+# Checkpoints live in process memory; the thread ID distinguishes this conversation.
 memory = MemorySaver()
 chatbot = graph_builder.compile(checkpointer=memory)
 
 
 # 6. Run an interactive terminal chat loop
 def run_chat():
+    # Reuse this ID on each invocation to continue the same conversation.
     config = {"configurable": {"thread_id": "session_1"}}
     print("Chatbot ready! Type 'quit' or 'exit' to stop.\n")
 
@@ -63,6 +69,7 @@ def run_chat():
         response = result["messages"][-1]
         print(f"Bot: {response.text}\n")
 
+        # Responses API returns citation metadata as annotations on text blocks.
         if isinstance(response.content, list):
             for block in response.content:
                 if not isinstance(block, dict):
