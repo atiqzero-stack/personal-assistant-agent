@@ -1,5 +1,8 @@
 streamlit
 openai
+langchain-core
+langchain-openai
+langgraph
 gTTS
 numpy
 pypdf
