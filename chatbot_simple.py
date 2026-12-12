@@ -16,16 +16,22 @@ class ChatState(TypedDict):
 llm = ChatOpenAI(
     model="gpt-4o-mini",
     temperature=0.7,
+    use_responses_api=True,
+    output_version="responses/v1",
 )
+llm_with_search = llm.bind_tools([{"type": "web_search"}])
 
 
 # 3. Define the single Chatbot Node
 def chatbot_node(state: ChatState):
     system_prompt = SystemMessage(
-        content="You are a helpful, concise conversational assistant."
+        content=(
+            "You are a helpful, concise conversational assistant. "
+            "For current or time-sensitive questions, search the web and cite sources."
+        )
     )
     messages = [system_prompt] + state["messages"]
-    response = llm.invoke(messages)
+    response = llm_with_search.invoke(messages)
     return {"messages": [response]}
 
 
@@ -54,7 +60,25 @@ def run_chat():
             {"messages": [HumanMessage(content=user_input)]}, config=config
         )
 
-        print(f"Bot: {result['messages'][-1].content}\n")
+        response = result["messages"][-1]
+        print(f"Bot: {response.text}\n")
+
+        if isinstance(response.content, list):
+            for block in response.content:
+                if not isinstance(block, dict):
+                    continue
+                annotations = block.get("annotations", [])
+                if not isinstance(annotations, list):
+                    continue
+                for annotation in annotations:
+                    if (
+                        isinstance(annotation, dict)
+                        and annotation.get("type") == "url_citation"
+                    ):
+                        title = annotation.get("title", "Source")
+                        url = annotation.get("url")
+                        if isinstance(url, str):
+                            print(f"  {title}: {url}")
 
 
 if __name__ == "__main__":
