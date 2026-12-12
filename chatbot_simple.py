@@ -1,7 +1,7 @@
 from typing import Annotated, TypedDict
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_openrouter import ChatOpenRouter
+from langchain_openai import ChatOpenAI
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
@@ -12,9 +12,9 @@ class ChatState(TypedDict):
     messages: Annotated[list, add_messages]
 
 
-# 2. Initialize ChatOpenRouter
-llm = ChatOpenRouter(
-    model="openai/gpt-4o-mini",
+# 2. Initialize the OpenAI chat model
+llm = ChatOpenAI(
+    model="gpt-4o-mini",
     temperature=0.7,
 )
 
